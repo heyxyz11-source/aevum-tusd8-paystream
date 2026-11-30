@@ -44,10 +44,10 @@
       <div class="kv"><span>Contract</span><b id="contract">set below</b></div>
       <div class="kv"><span>tUSD8 token</span><b>0x4565…3483 (6 dec)</b></div>
       <label>Deployed escrow address (0x…)</label>
-      <input id="escrowInput" placeholder="0x..." />
+      <input id="escrowInput" value="0x3A1C95F8C52584a3937c32eCCc53BB9a63205213" />
       <button class="ghost" id="loadBtn">Load invoice state from chain</button>
       <label>Invoice ID (bytes32, 0x + 64 hex)</label>
-      <input id="invoiceInput" placeholder="0x..." />
+      <input id="invoiceInput" value="0xe2ec529db1bb6e89ef7763fe689eeaacfc2fd27160756f0f5c8c8368b8b2f617" />
       <div id="stateBox" class="mut" style="margin-top:10px">Enter a deployed contract + invoice id, then press Load.</div>
     </section>
 
@@ -110,7 +110,7 @@ document.getElementById("loadBtn").onclick = async ()=>{
       const raw = await rpc("eth_call",[{to:escrow,data:GET_INVOICE+inv.slice(2)},"latest"]);
       if(raw && raw!=="0x"){
         const w=raw.slice(2).match(/.{64}/g)||[];
-        const st=Number("0x"+(w[4]||"0"));
+        const st=Number("0x"+(w[5]||"0")); // Invoice{payer,payee,amount,expiry,policyHash,state}
         const names=["NONE","OPEN","FUNDED","RELEASED","REFUNDED","DISPUTED"];
         detail += '<br>Invoice state: <b class="ok">'+(names[st]||st)+'</b>';
       }
