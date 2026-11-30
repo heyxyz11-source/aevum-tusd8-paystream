@@ -1,0 +1,13 @@
+node_modules/
+artifacts/
+cache/
+out/
+__pycache__/
+*.pyc
+*.key
+*.env
+.env
+keys/
+.DS_Store
+
+node_modules

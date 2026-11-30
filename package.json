@@ -1,0 +1,16 @@
+{
+  "name": "aevum-tusd8-paystream",
+  "version": "0.1.0",
+  "private": true,
+  "description": "tUSD8 payment escrow + autonomous agents for Aevum Builder Challenge #1",
+  "scripts": {
+    "test": "npx hardhat test",
+    "build": "npx hardhat compile",
+    "eval": "python3 scripts/evaluate.py",
+    "demo": "bash run_demo.sh"
+  },
+  "devDependencies": {
+    "hardhat": "^2.22.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0"
+  }
+}

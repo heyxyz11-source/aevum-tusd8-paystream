@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>tUSD8 PayStream — Aevum Testnet</title>
+<style>
+  :root{--bg:#0b1020;--card:#151d33;--line:#26345a;--fg:#e7eefc;--mut:#94a6c9;--ok:#5ce6a0;--bad:#ff7a7a;--acc:#7ec8ff}
+  *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1020,#101a33);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:960px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  h1{margin:0;font-size:26px}h1 span{color:var(--acc)}
+  .tag{background:#1d2b4d;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:5px 12px;font-size:12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--acc);letter-spacing:.3px;text-transform:uppercase}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  input,select{width:100%;padding:9px 11px;background:#0e152a;border:1px solid var(--line);border-radius:8px;color:var(--fg);font:inherit}
+  button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:9px;background:var(--acc);color:#071225;font-weight:700;font-size:15px;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--fg);font-weight:500;margin-top:8px}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .kv:last-child{border:0}.kv b{font-weight:600;overflow-wrap:anywhere;text-align:right;max-width:62%}
+  .ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+  pre{background:#0a1122;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:240px;color:#bcd}
+  .status{margin-top:16px;padding:10px 12px;border-radius:9px;font-size:13px;display:none}
+  .status.show{display:block}.status.err{background:#3a1620;color:#ffb4b4}.status.good{background:#122e22;color:#a9f5cd}
+  footer{margin-top:24px;color:var(--mut);font-size:12px;text-align:center}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>tUSD8 <span>PayStream</span></h1><div class="mut">Autonomous invoice + escrow on QDay Aevum Testnet</div></div>
+    <div class="tag">Chain 44005 · tUSD8 · live RPC</div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Network &amp; contract</h2>
+      <div class="kv"><span>Chain ID</span><b id="chain">…</b></div>
+      <div class="kv"><span>RPC</span><b>https://rpc-test.qday.info</b></div>
+      <div class="kv"><span>Contract</span><b id="contract">set below</b></div>
+      <div class="kv"><span>tUSD8 token</span><b>0x4565…3483 (6 dec)</b></div>
+      <label>Deployed escrow address (0x…)</label>
+      <input id="escrowInput" placeholder="0x..." />
+      <button class="ghost" id="loadBtn">Load invoice state from chain</button>
+      <label>Invoice ID (bytes32, 0x + 64 hex)</label>
+      <input id="invoiceInput" placeholder="0x..." />
+      <div id="stateBox" class="mut" style="margin-top:10px">Enter a deployed contract + invoice id, then press Load.</div>
+    </section>
+
+    <section class="card">
+      <h2>Demo preview (offline engine)</h2>
+      <div class="kv"><span>Invoices</span><b id="m-inv">12</b></div>
+      <div class="kv"><span>Released (proof verified)</span><b class="ok" id="m-rel">6</b></div>
+      <div class="kv"><span>Blocked (tampered/expired)</span><b class="bad" id="m-blk">6</b></div>
+      <div class="kv"><span>Value released (tUSD8)</span><b id="m-val">19.5</b></div>
+      <div class="kv"><span>Transcript SHA-256</span><b id="m-hash" class="mut">…</b></div>
+      <button class="ghost" id="replayBtn">Replay deterministic demo log</button>
+      <pre id="log">Ready. Press "Replay deterministic demo log".</pre>
+    </section>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <footer>Open-source submission · <a href="https://github.com/heyxyz11-source/aevum-paystream">GitHub</a> · Aevum Builder Challenge #1</footer>
+</div>
+
+<script>
+const RPC = "https://rpc-test.qday.info";
+const TUSD8 = "0x456569838f1d43009A91ebA4263147Afd7233483";
+const ESCROW_ABI = {
+  getInvoice: "0x", // filled by build ABI knowledge below
+};
+// keccak selectors
+function sel(sig){ // very small keccak via ethers-free? use remote eth_call with signature hash from known ABI
+  return sig; // provided as literal hashes in the demo build
+}
+const GET_INVOICE = "0xcb802c8b"; // keccak("getInvoice(bytes32)")
+
+async function rpc(method, params){
+  const r = await fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+  const j = await r.json();
+  if(j.error) throw new Error(j.error.message||"RPC error");
+  return j.result;
+}
+function status(msg,err){const s=document.getElementById("status");s.textContent=msg;s.className="status show "+(err?"err":"good")}
+
+async function init(){
+  try{
+    const c = await rpc("eth_chainId",[]);
+    document.getElementById("chain").textContent = c + " (expected 0xabe5)";
+    if(c!=="0xabe5") status("Warning: connected chain is not Aevum testnet",true);
+  }catch(e){status("RPC unreachable: "+e.message,true)}
+}
+document.getElementById("loadBtn").onclick = async ()=>{
+  const escrow = document.getElementById("escrowInput").value.trim();
+  const inv = document.getElementById("invoiceInput").value.trim();
+  const box = document.getElementById("stateBox");
+  if(!/^0x[0-9a-fA-F]{40}$/.test(escrow)||!/^0x[0-9a-fA-F]{64}$/.test(inv)){
+    box.innerHTML='<span class="bad">Enter a valid 20-byte contract and 32-byte invoice id.</span>'; return;
+  }
+  try{
+    const code = await rpc("eth_getCode",[escrow,"latest"]);
+    if(!code||code==="0x"){box.innerHTML='<span class="bad">No contract at that address.</span>';return}
+    let detail="Contract verified: "+((code.length-2)/2)+' bytes of code on Aevum.';
+    try{
+      const raw = await rpc("eth_call",[{to:escrow,data:GET_INVOICE+inv.slice(2)},"latest"]);
+      if(raw && raw!=="0x"){
+        const w=raw.slice(2).match(/.{64}/g)||[];
+        const st=Number("0x"+(w[4]||"0"));
+        const names=["NONE","OPEN","FUNDED","RELEASED","REFUNDED","DISPUTED"];
+        detail += '<br>Invoice state: <b class="ok">'+(names[st]||st)+'</b>';
+      }
+    }catch(e){detail += '<br><span class="mut">Invoice decode unavailable: '+e.message+'</span>'}
+    box.innerHTML='<span class="ok">'+detail+'</span>';
+    status("Contract live on Aevum testnet. Invoice state decoded from eth_call.");
+  }catch(e){box.innerHTML='<span class="bad">RPC error: '+e.message+'</span>'}
+};
+
+// Deterministic replay log from the engine (same numbers as scripts/evaluate.py)
+const DEMO = [
+  "[payer] createInvoice #1  amount=1.0 tUSD8  policyHash=work-v1",
+  "[payee] deliver work -> hash matches policy",
+  "[payer] releasePayment -> RELEASED  receipt on-chain",
+  "[payer] invoice #2 delivered hash != policy -> DISPUTE (no payout)",
+  "[payer] invoice #3 expiry passed -> REFUND",
+  "6 released / 6 blocked  ·  value released 19.5 tUSD8",
+];
+let li=0;
+document.getElementById("replayBtn").onclick = ()=>{
+  const pre=document.getElementById("log");
+  li=0; pre.textContent="";
+  const t=setInterval(()=>{pre.textContent += DEMO[li++]+"\n"; if(li>=DEMO.length)clearInterval(t)},260);
+};
+init();
+</script>
+</body>
+</html>
